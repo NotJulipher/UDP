@@ -3,8 +3,12 @@ package Cliente;
 import Datagrama.MiDatagrama;
 
 import javax.swing.*;
+import java.awt.*;
 import java.io.*;
 import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Base64;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -13,17 +17,25 @@ import java.util.logging.Logger;
  */
 public class PrincipalCli extends JFrame {
 
-    private final int PORT = 12345;
+    private int PORT = 12345;
+    private String IP = "127.0.0.1";
+    private DatagramSocket socket;
+    private String clientId;
+    private JComboBox<String> recipientComboBox;
+    private JTextField ipTxt;
+    private JTextField portTxt;
+    private JButton btConectar;
+    private JButton btDesconectar;
 
     /**
      * Creates new form Principal1
      */
     public PrincipalCli() {
         initComponents();
-
-        this.btEnviar.setEnabled(true);
+        this.btEnviar.setEnabled(false);
+        this.btEnviarArchivo.setEnabled(false);
         this.mensajesTxt.setEditable(false);
-
+        this.btDesconectar.setEnabled(false);
     }
 
     /**
@@ -42,14 +54,21 @@ public class PrincipalCli extends JFrame {
         mensajeTxt = new JTextField();
         jLabel2 = new JLabel();
         btEnviar = new JButton();
+        jLabel3 = new JLabel();
+        recipientComboBox = new JComboBox<>();
+        btEnviarArchivo = new JButton();
+        jLabel4 = new JLabel();
+        jLabel5 = new JLabel();
+        ipTxt = new JTextField();
+        portTxt = new JTextField();
+        btConectar = new JButton();
+        btDesconectar = new JButton();
 
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
         getContentPane().setLayout(null);
 
-
-
-        jLabel1.setFont(new java.awt.Font("Tahoma", 1, 14)); // NOI18N
-        jLabel1.setForeground(new java.awt.Color(204, 0, 0));
+        jLabel1.setFont(new Font("Tahoma", 1, 14)); // NOI18N
+        jLabel1.setForeground(new Color(204, 0, 0));
         jLabel1.setText("CLIENTE UDP");
         getContentPane().add(jLabel1);
         jLabel1.setBounds(110, 10, 250, 17);
@@ -60,28 +79,71 @@ public class PrincipalCli extends JFrame {
         jScrollPane1.setViewportView(mensajesTxt);
 
         getContentPane().add(jScrollPane1);
-        jScrollPane1.setBounds(30, 210, 410, 110);
+        jScrollPane1.setBounds(30, 320, 410, 110);
 
-        mensajeTxt.setFont(new java.awt.Font("Verdana", 0, 14)); // NOI18N
+        mensajeTxt.setFont(new Font("Verdana", 0, 14)); // NOI18N
         getContentPane().add(mensajeTxt);
-        mensajeTxt.setBounds(40, 120, 350, 30);
+        mensajeTxt.setBounds(40, 190, 350, 30);
 
-        jLabel2.setFont(new java.awt.Font("Verdana", 0, 14)); // NOI18N
+        jLabel2.setFont(new Font("Verdana", 0, 14)); // NOI18N
         jLabel2.setText("Mensaje:");
         getContentPane().add(jLabel2);
-        jLabel2.setBounds(20, 90, 120, 30);
+        jLabel2.setBounds(20, 160, 120, 30);
 
-        btEnviar.setFont(new java.awt.Font("Verdana", 0, 14)); // NOI18N
+        btEnviar.setFont(new Font("Verdana", 0, 14)); // NOI18N
         btEnviar.setText("Enviar");
-        btEnviar.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btEnviarActionPerformed(evt);
-            }
-        });
+        btEnviar.addActionListener(evt -> btEnviarActionPerformed(evt));
         getContentPane().add(btEnviar);
-        btEnviar.setBounds(327, 160, 120, 27);
+        btEnviar.setBounds(300, 230, 120, 27);
 
-        setSize(new java.awt.Dimension(491, 375));
+        jLabel3.setFont(new Font("Verdana", 0, 14)); // NOI18N
+        jLabel3.setText("Destinatario:");
+        getContentPane().add(jLabel3);
+        jLabel3.setBounds(20, 230, 120, 30);
+
+        recipientComboBox.setFont(new Font("Verdana", 0, 14));
+        getContentPane().add(recipientComboBox);
+        recipientComboBox.setBounds(140, 230, 150, 30);
+
+        btEnviarArchivo.setFont(new Font("Verdana", 0, 14)); // NOI18N
+        btEnviarArchivo.setText("Enviar Archivo");
+        btEnviarArchivo.addActionListener(evt -> seleccionarYEnviarArchivo());
+        getContentPane().add(btEnviarArchivo);
+        btEnviarArchivo.setBounds(40, 270, 150, 27);
+
+        jLabel4.setFont(new Font("Verdana", 0, 14)); // NOI18N
+        jLabel4.setText("IP Servidor:");
+        getContentPane().add(jLabel4);
+        jLabel4.setBounds(20, 50, 120, 30);
+
+        ipTxt.setFont(new Font("Verdana", 0, 14)); // NOI18N
+        ipTxt.setText("127.0.0.1");
+        getContentPane().add(ipTxt);
+        ipTxt.setBounds(140, 50, 150, 30);
+
+        jLabel5.setFont(new Font("Verdana", 0, 14)); // NOI18N
+        jLabel5.setText("Puerto:");
+        getContentPane().add(jLabel5);
+        jLabel5.setBounds(20, 90, 120, 30);
+
+        portTxt.setFont(new Font("Verdana", 0, 14)); // NOI18N
+        portTxt.setText("12345");
+        getContentPane().add(portTxt);
+        portTxt.setBounds(140, 90, 150, 30);
+
+        btConectar.setFont(new Font("Verdana", 0, 14)); // NOI18N
+        btConectar.setText("Conectar");
+        btConectar.addActionListener(evt -> conectar());
+        getContentPane().add(btConectar);
+        btConectar.setBounds(300, 50, 120, 27);
+
+        btDesconectar.setFont(new Font("Verdana", 0, 14)); // NOI18N
+        btDesconectar.setText("Desconectar");
+        btDesconectar.addActionListener(evt -> desconectar());
+        getContentPane().add(btDesconectar);
+        btDesconectar.setBounds(300, 90, 140, 27);
+
+        setSize(new Dimension(491, 470));
         setLocationRelativeTo(null);
     }// </editor-fold>
 
@@ -89,56 +151,185 @@ public class PrincipalCli extends JFrame {
         this.enviarMensaje();
         //Limpiar la casilla
         mensajeTxt.setText("");
-        
-
     }
-
-
 
     /**
      * @param args the command line arguments
      */
     public static void main(String args[]) {
         /* Create and display the form */
-        java.awt.EventQueue.invokeLater(new Runnable() {
-            public void run() {
-                new PrincipalCli().setVisible(true);
-            }
-        });
+        java.awt.EventQueue.invokeLater(() -> new PrincipalCli().setVisible(true));
     }
 
     // Variables declaration - do not modify
-
     private JButton btEnviar;
+    private JButton btEnviarArchivo;
     private JLabel jLabel1;
     private JLabel jLabel2;
+    private JLabel jLabel3;
+    private JLabel jLabel4;
+    private JLabel jLabel5;
     private JScrollPane jScrollPane1;
     private JTextArea mensajesTxt;
     private JTextField mensajeTxt;
     // End of variables declaration
 
-
-    private void enviarMensaje() {
-        String ip = "127.0.0.1";
-        String mensaje = mensajeTxt.getText();
-        if (mensaje.isEmpty()){
-            JOptionPane.showMessageDialog(this,"No hay mensaje para enviar");
-            return ;
-        }
-        DatagramPacket mensajeDG = MiDatagrama.crearDataG(ip, PORT, mensaje);
-        File f = new File("c:\\aca\\","elarchivo.*" );
+    private void conectar() {
         try {
-            DatagramSocket canal = new DatagramSocket();
-            canal.send(mensajeDG);
-            mensajesTxt.append("Mensaje enviado \n");
-
-
+            IP = ipTxt.getText();
+            PORT = Integer.parseInt(portTxt.getText());
+            socket = new DatagramSocket();
+            sendRegister();
+            startListener();
+            btConectar.setEnabled(false);
+            btDesconectar.setEnabled(true);
+            btEnviar.setEnabled(true);
+            btEnviarArchivo.setEnabled(true);
+            ipTxt.setEnabled(false);
+            portTxt.setEnabled(false);
         } catch (SocketException ex) {
             Logger.getLogger(PrincipalCli.class.getName()).log(Level.SEVERE, null, ex);
+            JOptionPane.showMessageDialog(this, "Error al conectar: " + ex.getMessage());
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Puerto inválido");
+        }
+    }
+
+    private void desconectar() {
+        if (socket != null && !socket.isClosed()) {
+            sendDisconnect();
+            socket.close();
+        }
+        clientId = null;
+        recipientComboBox.removeAllItems();
+        btConectar.setEnabled(true);
+        btDesconectar.setEnabled(false);
+        btEnviar.setEnabled(false);
+        btEnviarArchivo.setEnabled(false);
+        ipTxt.setEnabled(true);
+        portTxt.setEnabled(true);
+        setTitle("Cliente ");
+        jLabel1.setText("CLIENTE UDP");
+        mensajesTxt.append("Desconectado del servidor\n");
+    }
+
+    private void startListener() {
+        new Thread(() -> {
+            byte[] buf = new byte[65535];
+            DatagramPacket packet = new DatagramPacket(buf, buf.length);
+            while (!socket.isClosed()) {
+                try {
+                    socket.receive(packet);
+                    String msg = new String(packet.getData(), packet.getOffset(), packet.getLength(), StandardCharsets.UTF_8);
+                    handleMessage(msg);
+                } catch (IOException ex) {
+                    if (!socket.isClosed()) {
+                        Logger.getLogger(PrincipalCli.class.getName()).log(Level.SEVERE, null, ex);
+                    }
+                }
+            }
+        }).start();
+    }
+
+    private void handleMessage(String msg) {
+        if (msg.startsWith("ID:")) {
+            clientId = msg.substring(3);
+            setTitle("Cliente " + clientId);
+            jLabel1.setText("CLIENTE UDP - " + clientId);
+        } else if (msg.startsWith("CLIENTS:")) {
+            updateRecipients(msg.substring(8));
+        } else if (msg.startsWith("De ")) {
+            mensajesTxt.append(msg + "\n");
+        } else if (msg.startsWith("FILE:")) {
+            handleFile(msg);
+        } else {
+            mensajesTxt.append(msg + "\n");
+        }
+    }
+
+    private void updateRecipients(String list) {
+        String[] clients = list.split(",");
+        recipientComboBox.removeAllItems();
+        for (String c : clients) {
+            if (!c.equals(clientId)) {
+                recipientComboBox.addItem(c);
+            }
+        }
+    }
+
+    private void handleFile(String msg) {
+        String[] parts = msg.split(":", 4);
+        if (parts.length == 4) {
+            String sender = parts[1];
+            String filename = parts[2];
+            String base64Data = parts[3];
+            byte[] bytes = Base64.getDecoder().decode(base64Data);
+            try (FileOutputStream fos = new FileOutputStream(filename)) {
+                fos.write(bytes);
+                mensajesTxt.append("Archivo recibido de " + sender + ": " + filename + "\n");
+            } catch (IOException ex) {
+                Logger.getLogger(PrincipalCli.class.getName()).log(Level.SEVERE, null, ex);
+                mensajesTxt.append("Error al guardar archivo: " + ex.getMessage() + "\n");
+            }
+        }
+    }
+
+    private void sendRegister() {
+        String mensaje = "REGISTER";
+        DatagramPacket mensajeDG = MiDatagrama.crearDataG(IP, PORT, mensaje);
+        try {
+            socket.send(mensajeDG);
         } catch (IOException ex) {
             Logger.getLogger(PrincipalCli.class.getName()).log(Level.SEVERE, null, ex);
         }
+    }
 
+    private void sendDisconnect() {
+        String mensaje = "DISCONNECT";
+        DatagramPacket mensajeDG = MiDatagrama.crearDataG(IP, PORT, mensaje);
+        try {
+            socket.send(mensajeDG);
+        } catch (IOException ex) {
+            Logger.getLogger(PrincipalCli.class.getName()).log(Level.SEVERE, null, ex);
+        }
+    }
 
+    private void enviarMensaje() {
+        String recipient = (String) recipientComboBox.getSelectedItem();
+        if (recipient == null || mensajeTxt.getText().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Seleccione destinatario y escriba un mensaje");
+            return;
+        }
+        String mensaje = "MSG:" + recipient + ":" + mensajeTxt.getText();
+        DatagramPacket mensajeDG = MiDatagrama.crearDataG(IP, PORT, mensaje);
+        try {
+            socket.send(mensajeDG);
+            mensajesTxt.append("Mensaje enviado a " + recipient + "\n");
+        } catch (IOException ex) {
+            Logger.getLogger(PrincipalCli.class.getName()).log(Level.SEVERE, null, ex);
+        }
+    }
+
+    private void seleccionarYEnviarArchivo() {
+        JFileChooser chooser = new JFileChooser();
+        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+            File file = chooser.getSelectedFile();
+            try {
+                byte[] fileBytes = Files.readAllBytes(file.toPath());
+                String base64 = Base64.getEncoder().encodeToString(fileBytes);
+                String recipient = (String) recipientComboBox.getSelectedItem();
+                if (recipient == null) {
+                    JOptionPane.showMessageDialog(this, "Seleccione un destinatario");
+                    return;
+                }
+                String mensaje = "FILE:" + recipient + ":" + file.getName() + ":" + base64;
+                DatagramPacket mensajeDG = MiDatagrama.crearDataG(IP, PORT, mensaje);
+                socket.send(mensajeDG);
+                mensajesTxt.append("Archivo enviado a " + recipient + "\n");
+            } catch (IOException ex) {
+                Logger.getLogger(PrincipalCli.class.getName()).log(Level.SEVERE, null, ex);
+                mensajesTxt.append("Error al enviar archivo: " + ex.getMessage() + "\n");
+            }
+        }
     }
 }
